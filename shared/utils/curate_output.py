@@ -42,7 +42,7 @@ def get_age(session, dicom_header):
         log.info(f"PatientAge: {dicom_header.info.get('PatientAge')}")
         # Check for PatientAge in the DICOM header
         if dicom_header.info.get('PatientAge', None) is not None:
-            age = re.sub('\D', '', dicom_header.info.get('PatientAge'))
+            age = re.sub(r'\D', '', dicom_header.info.get('PatientAge'))
             log.info(f"No custom demographic age uploaded in session info! Trying PatientAge from dicom...")
             age_raw = dicom_header.info['PatientAge']
 
