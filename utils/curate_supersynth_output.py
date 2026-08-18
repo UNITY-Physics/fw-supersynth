@@ -171,6 +171,44 @@ def convert_mgz_to_nii(mgz_file, output_file):
         return False
 
 
+def detect_input_modality(filename, classification=None):
+    """
+    Determine the BIDS modality suffix (e.g. 'T1w', 'T2w', 'FLAIR') of the
+    original gear input, so derived files (like the resampled input) aren't
+    mislabeled when the input isn't a T1w scan.
+
+    Args:
+        filename (str): Original input filename (e.g. from Flywheel or the input dir).
+        classification (list, optional): Flywheel 'Measurement' classification values
+            for the input file, if available (e.g. ["T2"]).
+
+    Returns:
+        str: Detected BIDS modality suffix, or 'input' if it can't be determined.
+    """
+    if classification:
+        for value in classification:
+            value_lower = str(value).lower()
+            if "flair" in value_lower:
+                return "FLAIR"
+            if "t2" in value_lower:
+                return "T2w"
+            if "t1" in value_lower:
+                return "T1w"
+
+    if filename:
+        name_lower = filename.lower()
+        # Check FLAIR/T2 before T1 to avoid substring collisions (e.g. "T10w").
+        if re.search(r'(?<![a-z0-9])flair(?![a-z0-9])', name_lower):
+            return "FLAIR"
+        if re.search(r'(?<![a-z0-9])t2w?(?![a-z0-9])', name_lower):
+            return "T2w"
+        if re.search(r'(?<![a-z0-9])t1w?(?![a-z0-9])', name_lower):
+            return "T1w"
+
+    log.warning(f"Could not detect modality from input filename '{filename}' - using generic 'input' label")
+    return "input"
+
+
 def get_bids_filename(subject_label, session_label, file_type, suffix):
     """
     Generate BIDS-compliant filename.
@@ -264,18 +302,45 @@ def curate_outputs(context, work_dir, output_dir):
                 log.warning("Using default subject/session labels")
         else:
             log.info("No context available - using default subject/session labels")
-        
+
+        # Determine the original input's modality so derived files (e.g. the
+        # resampled input) aren't mislabeled when the input isn't a T1w scan.
+        input_filename = None
+        input_classification = None
+
+        if context and FLYWHEEL_AVAILABLE:
+            try:
+                input_filename = context.get_input_filename("input")
+                input_info = context.get_input("input")
+                if input_info:
+                    input_classification = input_info.get("object", {}).get("classification", {}).get("Measurement")
+            except Exception as e:
+                log.warning(f"Could not read input file info from context: {e}")
+
+        if not input_filename:
+            try:
+                input_dir = pathlib.Path('/flywheel/v0/input/input')
+                if input_dir.exists():
+                    input_files = [f for f in input_dir.iterdir() if f.is_file()]
+                    if input_files:
+                        input_filename = input_files[0].name
+            except Exception as e:
+                log.warning(f"Could not list input files: {e}")
+
+        input_modality = detect_input_modality(input_filename, input_classification)
+        log.info(f"Detected input modality: {input_modality} (from filename: {input_filename})")
+
         # Output files directly to output_dir (flat structure)
         output_dir.mkdir(parents=True, exist_ok=True)
         log.info(f"Saving outputs to: {output_dir}")
-        
+
         # Define file mappings: work_dir filename -> (BIDS type, suffix)
         file_mappings = {
             "SynthT1.mgz": ("T1w", "synth"),
             "SynthT2.mgz": ("T2w", "synth"),
             "SynthFLAIR.mgz": ("FLAIR", "synth"),
             "segmentation.mgz": ("dseg", "supersynth"),
-            "input_resampled.mgz": ("T1w", "resampled"),
+            "input_resampled.mgz": (input_modality, "resampled"),
             "mni_coordinates.mgz": ("T1w", "mnicoordinates"),
             "mni_deformed_affine.mgz": ("T1w", "mnideformedaffine"),
             "mni_deformed_demons.mgz": ("T1w", "mnideformeddemons"),

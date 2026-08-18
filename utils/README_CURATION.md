@@ -44,7 +44,7 @@ The following files from the work directory are converted and renamed:
 | `SynthT2.mgz` | `sub-X_ses-Y_desc-synth_T2w.nii.gz` | `SynthT2.nii.gz` |
 | `SynthFLAIR.mgz` | `sub-X_ses-Y_desc-synth_FLAIR.nii.gz` | `SynthFLAIR.nii.gz` |
 | `segmentation.mgz` | `sub-X_ses-Y_desc-supersynth_dseg.nii.gz` | `segmentation.nii.gz` |
-| `input_resampled.mgz` | `sub-X_ses-Y_desc-resampled_T1w.nii.gz` | `input_resampled.nii.gz` |
+| `input_resampled.mgz` | `sub-X_ses-Y_desc-resampled_<modality>.nii.gz` (modality detected from the input, e.g. T1w/T2w/FLAIR; falls back to `input` if undetectable) | `input_resampled.nii.gz` |
 | `mni_coordinates.mgz` | `sub-X_ses-Y_desc-mnicoordinates_T1w.nii.gz` | `mni_coordinates.nii.gz` |
 | `mni_deformed_affine.mgz` | `sub-X_ses-Y_desc-mnideformedaffine_T1w.nii.gz` | `mni_deformed_affine.nii.gz` |
 | `mni_deformed_demons.mgz` | `sub-X_ses-Y_desc-mnideformeddemons_T1w.nii.gz` | `mni_deformed_demons.nii.gz` |
